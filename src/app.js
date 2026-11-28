@@ -34,6 +34,9 @@
       filteredRepos: [],
       rateLimit: null,
       criteria: { ...DEFAULT_CRITERIA },
+      viewMode: "cards",
+      pageSizeMode: "auto",
+      currentPage: 1,
       enrichmentsByKey: new Map(),
       analyzeRequestId: 0,
       drawerRequestId: 0,
@@ -49,6 +52,7 @@
 
     function collectElements() {
       els = {
+        mainContent: byId("mainContent"),
         lookupForm: byId("lookupForm"),
         usernameInput: byId("usernameInput"),
         tokenInput: byId("tokenInput"),
@@ -58,6 +62,9 @@
         statusMessage: byId("statusMessage"),
         rateLimitInfo: byId("rateLimitInfo"),
         profileSection: byId("profileSection"),
+        analyticsDeck: byId("analyticsDeck"),
+        graphBox: byId("graphBox"),
+        graphExpandBtn: byId("graphExpandBtn"),
         profileAvatarWrap: byId("profileAvatarWrap"),
         profileName: byId("profileName"),
         profileHandle: byId("profileHandle"),
@@ -81,8 +88,19 @@
         originFilter: byId("originFilter"),
         sortSelect: byId("sortSelect"),
         searchInput: byId("searchInput"),
+        viewCardsBtn: byId("viewCardsBtn"),
+        viewTableBtn: byId("viewTableBtn"),
+        pageSizeSelect: byId("pageSizeSelect"),
+        paginationBar: byId("paginationBar"),
+        paginationSummary: byId("paginationSummary"),
+        prevPageBtn: byId("prevPageBtn"),
+        pageIndicator: byId("pageIndicator"),
+        nextPageBtn: byId("nextPageBtn"),
         repoCount: byId("repoCount"),
+        repoTableWrapper: byId("repoTableWrapper"),
+        repoTable: byId("repoTable"),
         repoTableBody: byId("repoTableBody"),
+        backToTopBtn: byId("backToTopBtn"),
         repoDrawer: byId("repoDrawer"),
         drawerTitle: byId("drawerTitle"),
         drawerMeta: byId("drawerMeta"),
@@ -215,6 +233,8 @@
       if (!raw || !intel || !els.profileSection) return;
 
       els.profileSection.hidden = false;
+      if (els.analyticsDeck) els.analyticsDeck.hidden = false;
+      if (els.mainContent) els.mainContent.classList.add("has-profile");
 
       if (els.profileAvatarWrap) {
         els.profileAvatarWrap.replaceChildren();
@@ -508,12 +528,62 @@
 
     function resetFilters() {
       state.criteria = { ...DEFAULT_CRITERIA };
+      state.currentPage = 1;
       syncFilterControlsFromCriteria();
+    }
+
+    function updateNeedCounts() {
+      if (!Analyzer || typeof Analyzer.filterAndSortRepos !== "function") return;
+      const baseCriteria = {
+        ...state.criteria,
+        need: "all",
+      };
+      ["all", "learning", "use", "fork", "contribute"].forEach(function (needKey) {
+        const countEl = document.querySelector(`[data-need-count="${needKey}"]`);
+        if (!countEl) return;
+        const count =
+          needKey === "all"
+            ? Analyzer.filterAndSortRepos(state.analyzedRepos, baseCriteria).length
+            : Analyzer.filterAndSortRepos(state.analyzedRepos, {
+                ...baseCriteria,
+                need: needKey,
+              }).length;
+        countEl.textContent = String(count);
+      });
+    }
+
+    function getEffectivePageSize(totalCount) {
+      if (state.pageSizeMode === "all") return Infinity;
+      if (state.pageSizeMode === "auto") {
+        return totalCount > 200 ? 50 : Infinity;
+      }
+      const parsed = Number(state.pageSizeMode);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 50;
+    }
+
+    function syncViewModeControls() {
+      const isTable = state.viewMode === "table";
+      if (els.repoTable) {
+        els.repoTable.classList.toggle("view-cards", !isTable);
+        els.repoTable.classList.toggle("view-table", isTable);
+      }
+      if (els.repoTableWrapper) {
+        els.repoTableWrapper.classList.toggle("is-table-mode", isTable);
+      }
+      if (els.viewCardsBtn) {
+        els.viewCardsBtn.classList.toggle("is-active", !isTable);
+        els.viewCardsBtn.setAttribute("aria-pressed", !isTable ? "true" : "false");
+      }
+      if (els.viewTableBtn) {
+        els.viewTableBtn.classList.toggle("is-active", isTable);
+        els.viewTableBtn.setAttribute("aria-pressed", isTable ? "true" : "false");
+      }
     }
 
     function renderRepoTable() {
       if (!els.repoTableBody) return;
       els.repoTableBody.replaceChildren();
+      syncViewModeControls();
 
       const filtered = state.filteredRepos;
       if (els.repoCount) {
@@ -522,6 +592,41 @@
 
       if (els.reposSection) {
         els.reposSection.hidden = false;
+      }
+
+      const pageSize = getEffectivePageSize(filtered.length);
+      const totalPages = Number.isFinite(pageSize)
+        ? Math.max(1, Math.ceil(filtered.length / pageSize))
+        : 1;
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+      if (state.currentPage < 1) state.currentPage = 1;
+
+      const startIdx = Number.isFinite(pageSize)
+        ? (state.currentPage - 1) * pageSize
+        : 0;
+      const pageItems = Number.isFinite(pageSize)
+        ? filtered.slice(startIdx, startIdx + pageSize)
+        : filtered;
+
+      if (els.paginationBar) {
+        const showPagination = filtered.length > 0 && totalPages > 1;
+        els.paginationBar.hidden = !showPagination;
+        if (showPagination) {
+          const fromNum = startIdx + 1;
+          const toNum = startIdx + pageItems.length;
+          if (els.paginationSummary) {
+            els.paginationSummary.textContent = `Hiển thị ${fromNum}–${toNum} / ${filtered.length} repositories`;
+          }
+          if (els.pageIndicator) {
+            els.pageIndicator.textContent = `Trang ${state.currentPage} / ${totalPages}`;
+          }
+          if (els.prevPageBtn) {
+            els.prevPageBtn.disabled = state.currentPage <= 1;
+          }
+          if (els.nextPageBtn) {
+            els.nextPageBtn.disabled = state.currentPage >= totalPages;
+          }
+        }
       }
 
       if (filtered.length === 0) {
@@ -540,9 +645,12 @@
 
       const activeNeed = state.criteria.need;
 
-      filtered.forEach(function (repo) {
+      pageItems.forEach(function (repo, idx) {
         const tr = document.createElement("tr");
         tr.setAttribute("data-testid", "repo-item");
+        if (idx >= 12) {
+          tr.className = "repo-row-deferred";
+        }
 
         // Col 1: Repository (sticky row header)
         const nameTh = document.createElement("th");
@@ -722,6 +830,7 @@
         state.analyzedRepos,
         state.criteria
       );
+      updateNeedCounts();
       renderRepoTable();
       renderGraph();
     }
@@ -1017,11 +1126,22 @@
           title.textContent =
             (needMeta[needKey] && needMeta[needKey].label) || needKey;
           const scoreSpan = document.createElement("span");
-          const val = Number(needScores[needKey]);
-          scoreSpan.textContent = `${Number.isFinite(val) ? val : 0}/100`;
+          const rawVal = Number(needScores[needKey]);
+          const val = Number.isFinite(rawVal)
+            ? Math.max(0, Math.min(100, rawVal))
+            : 0;
+          scoreSpan.textContent = `${val}/100`;
           head.appendChild(title);
           head.appendChild(scoreSpan);
           card.appendChild(head);
+
+          const track = document.createElement("div");
+          track.className = "need-score-bar-track";
+          const fill = document.createElement("div");
+          fill.className = "need-score-bar-fill";
+          fill.style.width = `${val}%`;
+          track.appendChild(fill);
+          card.appendChild(track);
 
           const reasons = Array.isArray(needReasons[needKey])
             ? needReasons[needKey]
@@ -1395,6 +1515,7 @@
           const need = btn.getAttribute("data-need") || "all";
           state.criteria.need = need;
           state.criteria.sort = need !== "all" ? "need" : "updated";
+          state.currentPage = 1;
           syncFilterControlsFromCriteria();
           applyFiltersAndRender();
         });
@@ -1403,6 +1524,7 @@
       if (els.domainFilter) {
         els.domainFilter.addEventListener("change", function () {
           state.criteria.domain = els.domainFilter.value || "all";
+          state.currentPage = 1;
           applyFiltersAndRender();
         });
       }
@@ -1410,6 +1532,7 @@
       if (els.languageFilter) {
         els.languageFilter.addEventListener("change", function () {
           state.criteria.language = els.languageFilter.value || "all";
+          state.currentPage = 1;
           applyFiltersAndRender();
         });
       }
@@ -1417,6 +1540,7 @@
       if (els.originFilter) {
         els.originFilter.addEventListener("change", function () {
           state.criteria.origin = els.originFilter.value || "all";
+          state.currentPage = 1;
           applyFiltersAndRender();
         });
       }
@@ -1424,6 +1548,7 @@
       if (els.sortSelect) {
         els.sortSelect.addEventListener("change", function () {
           state.criteria.sort = els.sortSelect.value || "updated";
+          state.currentPage = 1;
           applyFiltersAndRender();
         });
       }
@@ -1431,8 +1556,73 @@
       if (els.searchInput) {
         els.searchInput.addEventListener("input", function () {
           state.criteria.search = els.searchInput.value || "";
+          state.currentPage = 1;
           applyFiltersAndRender();
         });
+      }
+
+      if (els.viewCardsBtn) {
+        els.viewCardsBtn.addEventListener("click", function () {
+          state.viewMode = "cards";
+          syncViewModeControls();
+        });
+      }
+
+      if (els.viewTableBtn) {
+        els.viewTableBtn.addEventListener("click", function () {
+          state.viewMode = "table";
+          syncViewModeControls();
+        });
+      }
+
+      if (els.pageSizeSelect) {
+        els.pageSizeSelect.addEventListener("change", function () {
+          state.pageSizeMode = els.pageSizeSelect.value || "auto";
+          state.currentPage = 1;
+          renderRepoTable();
+        });
+      }
+
+      if (els.prevPageBtn) {
+        els.prevPageBtn.addEventListener("click", function () {
+          if (state.currentPage > 1) {
+            state.currentPage -= 1;
+            renderRepoTable();
+          }
+        });
+      }
+
+      if (els.nextPageBtn) {
+        els.nextPageBtn.addEventListener("click", function () {
+          state.currentPage += 1;
+          renderRepoTable();
+        });
+      }
+
+      if (els.graphExpandBtn && els.graphBox) {
+        els.graphExpandBtn.addEventListener("click", function () {
+          const expanded = els.graphBox.classList.toggle("is-expanded");
+          els.graphExpandBtn.setAttribute("aria-expanded", expanded ? "true" : "false");
+          els.graphExpandBtn.textContent = expanded ? "Thu gọn" : "Mở rộng";
+          if (Graph && typeof Graph.fitGraph === "function") {
+            setTimeout(function () {
+              Graph.fitGraph();
+            }, 60);
+          }
+        });
+      }
+
+      if (els.backToTopBtn) {
+        els.backToTopBtn.addEventListener("click", function () {
+          root.scrollTo({ top: 0, behavior: "smooth" });
+        });
+        root.addEventListener(
+          "scroll",
+          function () {
+            els.backToTopBtn.hidden = (root.scrollY || 0) < 420;
+          },
+          { passive: true }
+        );
       }
 
       if (els.closeDrawerBtn) {

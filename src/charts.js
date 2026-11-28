@@ -10,14 +10,14 @@
   "use strict";
 
   const PALETTE = [
-    "#238636",
-    "#1f6feb",
-    "#d29922",
-    "#8957e5",
-    "#da3633",
-    "#3fb950",
-    "#58a6ff",
-    "#8b949e",
+    "#38bdf8",
+    "#34d399",
+    "#818cf8",
+    "#fbbf24",
+    "#f472b6",
+    "#2dd4bf",
+    "#60a5fa",
+    "#94a3b8",
   ];
 
   let domainChartInstance = null;
@@ -229,8 +229,8 @@
                 data: langItems.map(function (item) {
                   return item.count;
                 }),
-                backgroundColor: "#1f6feb",
-                borderRadius: 4,
+                backgroundColor: "#38bdf8",
+                borderRadius: 5,
               },
             ],
           },
@@ -243,8 +243,8 @@
             scales: {
               y: {
                 beginAtZero: true,
-                ticks: { color: "#8b949e", precision: 0 },
-                grid: { color: "#21262d" },
+                ticks: { color: "#94a3b8", precision: 0 },
+                grid: { color: "rgba(148, 163, 184, 0.1)" },
               },
               x: {
                 ticks: { color: "#e6edf3" },

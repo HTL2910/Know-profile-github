@@ -255,7 +255,7 @@
           model.userLabel,
           `Repository đang hiển thị: ${activeRepos.length}`,
         ]),
-        color: "#58a6ff",
+        color: "#38bdf8",
         size: 32,
         font: { color: "#ffffff", size: 15 },
       });
@@ -267,7 +267,7 @@
           id,
           label: cleanLabel(d.name, 26, "Other"),
           title: createPlainTooltip([`Lĩnh vực: ${d.name}`, `${d.count} repositories`]),
-          color: "#238636",
+          color: "#34d399",
           size: 18 + Math.min(14, d.count * 2),
           font: { color: "#ffffff", size: 12 },
         });
@@ -293,7 +293,7 @@
           id,
           label: cleanLabel(l.name, 22, "Lang"),
           title: createPlainTooltip([`Ngôn ngữ: ${l.name}`, `${l.count} repositories`]),
-          color: "#d29922",
+          color: "#fbbf24",
           size: 15 + Math.min(10, l.count * 2),
           font: { color: "#ffffff", size: 11 },
         });
@@ -313,7 +313,7 @@
           id,
           label: cleanLabel(t.name, 22, "Tech"),
           title: createPlainTooltip([`Công nghệ: ${t.name}`, `${t.count} repositories`]),
-          color: "#1f6feb",
+          color: "#60a5fa",
           size: 14 + Math.min(8, t.count * 2),
           font: { color: "#ffffff", size: 11 },
         });
@@ -333,7 +333,7 @@
             `Lĩnh vực: ${repoDomain}`,
             `Ngôn ngữ: ${langText} | Stars: ${repo.stargazers_count || 0}`,
           ]),
-          color: "#8957e5",
+          color: "#818cf8",
           size: 13,
           font: { color: "#e6edf3", size: 11 },
         });
@@ -421,8 +421,20 @@
     }
   }
 
+  function fitGraph() {
+    if (networkInstance && typeof networkInstance.fit === "function") {
+      try {
+        networkInstance.redraw?.();
+        networkInstance.fit();
+      } catch (_) {
+        // Ignore fit errors
+      }
+    }
+  }
+
   return {
     renderKnowledgeGraph,
     destroyGraph,
+    fitGraph,
   };
 });
