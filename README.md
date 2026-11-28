@@ -2,6 +2,26 @@
 
 Công cụ web tĩnh thuần HTML/CSS/JS chạy hoàn toàn phía client, kế thừa phong cách GitHub Dark và trực quan hóa từ `github-repos-dashboard`, giúp phân tích bất kỳ GitHub profile công khai nào và gợi ý repository theo nhu cầu người dùng.
 
+[![Trải nghiệm ngay — Live Web App](https://img.shields.io/badge/Live_Demo-Tr%E1%BA%A3i_nghi%E1%BB%87m_ngay-238636?style=for-the-badge&logo=githubpages&logoColor=white)](https://htl2910.github.io/Know-profile-github/)
+[![Demo @Hathanhlong2002](https://img.shields.io/badge/Demo-%40Hathanhlong2002-1f6feb?style=for-the-badge&logo=github&logoColor=white)](https://htl2910.github.io/Know-profile-github/?user=Hathanhlong2002)
+[![Demo @HTL2910](https://img.shields.io/badge/Demo-%40HTL2910-6e40c9?style=for-the-badge&logo=github&logoColor=white)](https://htl2910.github.io/Know-profile-github/?user=HTL2910)
+
+- **Live Web App**: https://htl2910.github.io/Know-profile-github/
+- **Demo trực tiếp (`@Hathanhlong2002`)**: https://htl2910.github.io/Know-profile-github/?user=Hathanhlong2002
+
+## Ảnh minh họa thực tế (Live Evidence — `@Hathanhlong2002`)
+
+Chụp trực tiếp từ bản triển khai GitHub Pages (`https://htl2910.github.io/Know-profile-github/?user=Hathanhlong2002` — phân tích 27 repository công khai của `@Hathanhlong2002`, 0 lỗi console):
+
+### 1. Tổng quan hồ sơ chuyên môn, lĩnh vực & điểm mạnh
+![Tổng quan hồ sơ Hathanhlong2002](docs/screenshots/hathanhlong2002-overview.png)
+
+### 2. Knowledge Graph tương tác, bộ lọc theo nhu cầu & danh sách repository
+![Knowledge Graph và danh sách repository Hathanhlong2002](docs/screenshots/hathanhlong2002-graph-and-repos.png)
+
+### 3. Drawer chi tiết repository, chấm điểm nhu cầu & README động
+![Drawer chi tiết repository của Hathanhlong2002](docs/screenshots/hathanhlong2002-drawer.png)
+
 ## Tính năng chính
 
 1. **Thu thập dữ liệu phía client (GitHub REST API v3)**
@@ -45,6 +65,8 @@ Know-profile-github/
 │   ├── fixtures/               # Mock payload cho unit tests
 │   ├── unit/                   # Kiểm thử đơn vị bằng Node test runner
 │   └── e2e/                    # Kiểm thử E2E bằng pytest + Playwright
+├── docs/
+│   └── screenshots/            # Ảnh minh họa thực tế (Live Evidence)
 └── .github/workflows/
     └── pages.yml               # Triển khai tự động lên GitHub Pages
 ```
