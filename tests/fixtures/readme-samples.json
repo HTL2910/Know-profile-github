@@ -1,0 +1,13 @@
+{
+  "vietnameseWithEmoji": {
+    "rawText": "# Know Profile 🚀\n\nPhân tích hồ sơ GitHub tiếng Việt 🎮🧑‍💻\n\n## Installation\nRun `docker compose up` to start FastAPI and PostgreSQL.",
+    "base64Chunked": "IyBLbm93IFByb2ZpbGUg8J+agAoKUGjDom4gdMOtY2ggaOG7kyBzxqEgR2l0\nSHViIHRp4bq/bmcgVmnhu4d0IPCfjq7wn6eR4oCN8J+SuwoKIyMgSW5zdGFs\nbGF0aW9uClJ1biBgZG9ja2VyIGNvbXBvc2UgdXBgIHRvIHN0YXJ0IEZhc3RB\nUEkgYW5kIFBvc3RncmVTUUwu"
+  },
+  "badgeUrlNoiseReadme": "# Community Helper\n\n![Unity Badge](https://img.shields.io/badge/unity-badge-blue)\n![React](https://shields.io/react/v1/nextjs/docker)\n\nA community discussion forum written in plain text for team collaboration.",
+  "fastapiDockerReadme": "# Order Service\n\n## Getting Started\nInstall dependencies and run with Docker Compose and FastAPI backend API.\n\n## Usage\nSend REST API requests to `/orders`.",
+  "languagesSample": {
+    "Python": 48200,
+    "Dockerfile": 1240,
+    "Shell": 620
+  }
+}

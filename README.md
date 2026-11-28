@@ -1,0 +1,72 @@
+# Know-profile-github
+
+Công cụ web tĩnh thuần HTML/CSS/JS chạy hoàn toàn phía client, kế thừa phong cách GitHub Dark và trực quan hóa từ `github-repos-dashboard`, giúp phân tích bất kỳ GitHub profile công khai nào và gợi ý repository theo nhu cầu người dùng.
+
+## Tính năng chính
+
+1. **Thu thập dữ liệu phía client (GitHub REST API v3)**
+   - Nhập GitHub username, `@username` hoặc URL (`https://github.com/<user>`).
+   - Tự động phân trang qua header `Link` (`per_page=100`) để lấy toàn bộ public repositories.
+   - Hỗ trợ tùy chọn Personal Access Token (PAT) chỉ giữ trong bộ nhớ phiên để tăng rate limit lên 5000 req/giờ.
+   - Hiển thị rõ ràng thông tin quota (`#rateLimitInfo`) và thông báo lỗi 404 / 401 / 403 / 429 / mất mạng.
+   - Tải **lazy** `/readme` và `/languages` khi người dùng mở chi tiết một repository để tiết kiệm API quota.
+
+2. **Phân tích hồ sơ chuyên môn & năng lực repository (Rule-based / Heuristic)**
+   - Phân loại đa tín hiệu (`topics`, `name`, `description`, `language`, `readmeText`) qua 11 lĩnh vực phần mềm (`AI / ML & Data`, `Web / Frontend`, `Backend / API`, `Game / 3D & Graphics`, `Mobile`, `DevOps / Infra`, `CLI / Tooling`, `Bot / Automation`, `Security / Networking`, `Learning / Docs`, `Other`).
+   - Nhận diện công nghệ (`Unity`, `Three.js`, `React`, `FastAPI`, `PyTorch`, `ONNX`, `AWS Bedrock`, `Docker`, `Playwright`, v.v.).
+   - Tổng hợp chân dung developer (`archetype`, `summary`, lĩnh vực trọng tâm có trọng số ưu tiên repo tự viết hơn repo fork, xử lý sạch tài khoản `0` repo và `Organization`).
+   - Đánh giá khả năng & điểm mạnh từng repository (Original vs Fork, Stars/Forks traction, tài liệu, Demo/Pages, License, trạng thái Archived).
+
+3. **Khám phá theo nhu cầu & Trực quan hóa**
+   - 5 chế độ lọc theo nhu cầu: **Tất cả**, **Học tập & Tham khảo**, **Sử dụng trực tiếp**, **Fork về cải tiến**, **Đóng góp / Nghiên cứu**, kèm bộ lọc Lĩnh vực, Ngôn ngữ, Nguồn gốc, Sắp xếp và Tìm kiếm tức thì (hỗ trợ bỏ dấu tiếng Việt).
+   - Biểu đồ phân bổ lĩnh vực & ngôn ngữ (Chart.js `4.4.1`) và **Knowledge Graph** tương tác (`User ↔ Lĩnh vực ↔ Công nghệ/Ngôn ngữ ↔ Repository` bằng `vis-network 9.1.9`), tự động chuyển sang DOM fallback nếu CDN bị chặn hoặc offline.
+   - Bảng repository responsive theo `@container` query + Drawer chi tiết (`<dialog>`) hiển thị khả năng, điểm mạnh, điểm phù hợp nhu cầu, phân bổ ngôn ngữ live và README.
+
+4. **An toàn DOM & Bảo mật XSS**
+   - Tuyệt đối không sử dụng `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` hay inline `on*` handlers.
+   - Mọi chuỗi dữ liệu từ GitHub API và Markdown README được render an toàn qua `createElement` / `textContent`.
+   - Mọi URL (`avatar_url`, `blog`, `html_url`, `homepage`, liên kết Markdown) đều qua `Sanitize.safeHttpUrl` (chặn `javascript:`, `data:`, `vbscript:`, `file:`) và gắn `rel="noopener noreferrer"`.
+
+## Cấu trúc dự án
+
+```text
+Know-profile-github/
+├── index.html                  # Giao diện chính & cấu trúc semantic
+├── styles/
+│   └── main.css                # Giao diện GitHub Dark, responsive table & modal drawer
+├── src/
+│   ├── sanitize.js             # Kiểm tra username/URL, safeHttpUrl, decodeBase64Utf8
+│   ├── github-api.js           # Client gọi GitHub API, phân trang, cache, lazy enrichment
+│   ├── analyzer.js             # Thuật toán phân loại domain, hồ sơ & gợi ý theo nhu cầu
+│   ├── charts.js               # Biểu đồ Chart.js + DOM fallback khi offline
+│   ├── graph.js                # Knowledge Graph vis-network + DOM fallback khi offline
+│   └── app.js                  # Controller giao diện & Markdown renderer an toàn
+├── tests/
+│   ├── fixtures/               # Mock payload cho unit tests
+│   ├── unit/                   # Kiểm thử đơn vị bằng Node test runner
+│   └── e2e/                    # Kiểm thử E2E bằng pytest + Playwright
+└── .github/workflows/
+    └── pages.yml               # Triển khai tự động lên GitHub Pages
+```
+
+## Chạy cục bộ & Kiểm thử
+
+- **Chạy web tĩnh cục bộ:**
+  ```bash
+  python -m http.server 8080
+  ```
+  Sau đó mở `http://localhost:8080/` (hoặc `http://localhost:8080/?user=HTL2910`).
+
+- **Chạy Unit Tests (Node.js):**
+  ```bash
+  node --test tests/unit/*.test.js
+  ```
+
+- **Chạy E2E Tests (Python pytest + Playwright):**
+  ```bash
+  pytest tests/e2e -m "not live"
+  ```
+
+## Triển khai GitHub Pages
+
+Workflow `.github/workflows/pages.yml` tự động đóng gói `index.html`, `styles/` và `src/` vào `_site/` (loại trừ `tests/`) và triển khai lên GitHub Pages khi push lên nhánh `main` hoặc `master` (yêu cầu Settings → Pages → Source: **GitHub Actions**).

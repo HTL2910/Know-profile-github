@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Know-profile-github — Phân tích hồ sơ &amp; khám phá GitHub Repository</title>
+  <link rel="stylesheet" href="styles/main.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script defer src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+  <script defer src="src/sanitize.js"></script>
+  <script defer src="src/github-api.js"></script>
+  <script defer src="src/analyzer.js"></script>
+  <script defer src="src/charts.js"></script>
+  <script defer src="src/graph.js"></script>
+  <script defer src="src/app.js"></script>
+</head>
+<body>
+  <a href="#mainContent" class="skip-link visually-hidden">Chuyển đến nội dung chính</a>
+
+  <header class="site-header">
+    <h1>Know-profile-github</h1>
+    <p class="subtitle">Phân tích hồ sơ chuyên môn, khả năng từng repository và gợi ý theo nhu cầu hoàn toàn phía client.</p>
+
+    <form id="lookupForm" class="controls" novalidate>
+      <label for="usernameInput" class="visually-hidden">GitHub username hoặc URL</label>
+      <input
+        id="usernameInput"
+        data-testid="username-input"
+        type="text"
+        placeholder="Nhập GitHub username hoặc URL (vd: HTL2910, https://github.com/torvalds)"
+        autocomplete="username"
+        spellcheck="false"
+      >
+
+      <label for="tokenInput" class="visually-hidden">GitHub Personal Access Token (tùy chọn)</label>
+      <input
+        id="tokenInput"
+        data-testid="token-input"
+        type="password"
+        placeholder="GitHub PAT (tùy chọn — nâng limit 5000/h, chỉ giữ trong phiên)"
+        autocomplete="off"
+        spellcheck="false"
+      >
+
+      <button id="analyzeBtn" data-testid="analyze-btn" type="submit">Phân tích Profile</button>
+      <button id="refreshBtn" data-testid="refresh-btn" type="button" class="btn-secondary">Làm mới Live</button>
+    </form>
+
+    <div class="sample-chips" role="group" aria-label="Hồ sơ mẫu gợi ý">
+      <span class="sample-label">Mẫu nhanh:</span>
+      <button type="button" class="chip-btn btn-secondary" data-sample-user="HTL2910">HTL2910</button>
+      <button type="button" class="chip-btn btn-secondary" data-sample-user="torvalds">torvalds</button>
+      <button type="button" class="chip-btn btn-secondary" data-sample-user="octocat">octocat</button>
+      <button type="button" class="chip-btn btn-secondary" data-sample-user="gaearon">gaearon</button>
+    </div>
+
+    <div
+      id="statusBanner"
+      data-testid="status-banner"
+      data-state="idle"
+      class="status-banner"
+      role="status"
+      aria-live="polite"
+    >
+      <span id="statusMessage">Nhập GitHub username hoặc URL để bắt đầu phân tích hồ sơ công khai.</span>
+      <span id="rateLimitInfo" class="rate-limit-info"></span>
+    </div>
+  </header>
+
+  <main id="mainContent" tabindex="-1">
+    <section id="profileSection" data-testid="profile-section" class="profile-box" hidden>
+      <div class="profile-header">
+        <div id="profileAvatarWrap" class="avatar-wrap"></div>
+        <div class="profile-identity">
+          <div class="profile-title-row">
+            <h2 id="profileName"></h2>
+            <span id="profileArchetype" data-testid="profile-archetype" class="archetype-badge"></span>
+          </div>
+          <div id="profileHandle" class="profile-handle"></div>
+          <p id="profileBio" class="profile-bio"></p>
+          <div id="profileMetaLinks" class="profile-meta-links"></div>
+        </div>
+      </div>
+
+      <p id="profileSummary" data-testid="profile-summary" class="profile-summary"></p>
+
+      <div id="profileStats" class="profile-grid"></div>
+
+      <div class="intel-columns">
+        <div class="intel-panel">
+          <h3>Lĩnh vực &amp; Công nghệ chính</h3>
+          <div id="profileDomains" class="skills"></div>
+          <div id="profileTechStack" class="skills"></div>
+        </div>
+        <div class="intel-panel">
+          <h3>Điểm mạnh nổi bật</h3>
+          <ul id="profileStrengths" class="strength-list"></ul>
+        </div>
+      </div>
+
+      <div class="charts">
+        <div class="chart-box">
+          <h3>Phân bố theo lĩnh vực</h3>
+          <canvas id="domainChart" data-testid="domain-chart" aria-label="Biểu đồ phân bố lĩnh vực"></canvas>
+          <div id="domainChartFallback" class="chart-fallback" hidden></div>
+        </div>
+        <div class="chart-box">
+          <h3>Ngôn ngữ lập trình</h3>
+          <canvas id="languageChart" data-testid="language-chart" aria-label="Biểu đồ ngôn ngữ lập trình"></canvas>
+          <div id="languageChartFallback" class="chart-fallback" hidden></div>
+        </div>
+      </div>
+
+      <div class="graph-box">
+        <h3>Knowledge Graph (User ↔ Lĩnh vực ↔ Công nghệ/Ngôn ngữ ↔ Repository)</h3>
+        <p class="graph-hint">Nhấp nút Lĩnh vực hoặc Ngôn ngữ để lọc nhanh; nhấp Repository để xem chi tiết.</p>
+        <div id="knowledgeGraph" data-testid="knowledge-graph" aria-label="Biểu đồ mạng lưới tri thức"></div>
+      </div>
+    </section>
+
+    <section id="reposSection" class="repos-section" hidden>
+      <div id="profileFlagships" class="flagship-list" aria-label="Repository tiêu biểu"></div>
+
+      <div class="need-bar" role="group" aria-label="Lọc theo nhu cầu sử dụng">
+        <button type="button" class="need-chip is-active" data-need="all" aria-pressed="true">Tất cả</button>
+        <button type="button" class="need-chip" data-need="learning" aria-pressed="false">Học tập &amp; Tham khảo</button>
+        <button type="button" class="need-chip" data-need="use" aria-pressed="false">Sử dụng trực tiếp</button>
+        <button type="button" class="need-chip" data-need="fork" aria-pressed="false">Fork về cải tiến</button>
+        <button type="button" class="need-chip" data-need="contribute" aria-pressed="false">Đóng góp / Nghiên cứu</button>
+      </div>
+
+      <div class="controls filter-controls">
+        <select id="domainFilter" data-testid="domain-filter" aria-label="Lọc theo lĩnh vực">
+          <option value="all">Tất cả lĩnh vực</option>
+        </select>
+
+        <select id="languageFilter" data-testid="language-filter" aria-label="Lọc theo ngôn ngữ">
+          <option value="all">Tất cả ngôn ngữ</option>
+        </select>
+
+        <select id="originFilter" data-testid="origin-filter" aria-label="Lọc theo nguồn gốc">
+          <option value="all">Tất cả nguồn gốc</option>
+          <option value="original">Repo tự viết (Original)</option>
+          <option value="fork">Repo Fork</option>
+          <option value="active">Hoạt động gần đây (≤90 ngày)</option>
+        </select>
+
+        <select id="sortSelect" data-testid="sort-select" aria-label="Sắp xếp repository">
+          <option value="updated">Sắp xếp: Mới cập nhật</option>
+          <option value="need">Sắp xếp: Phù hợp nhu cầu</option>
+          <option value="stars">Sắp xếp: Nhiều Stars</option>
+          <option value="forks">Sắp xếp: Nhiều Forks</option>
+          <option value="name">Sắp xếp: Tên A–Z</option>
+        </select>
+
+        <input
+          id="searchInput"
+          data-testid="search-input"
+          type="search"
+          placeholder="Tìm tên, mô tả, topic, stack..."
+          aria-label="Tìm kiếm repository"
+        >
+
+        <span id="repoCount" data-testid="repo-count" class="repo-count">0 repositories</span>
+      </div>
+
+      <h2 id="reposHeading" class="visually-hidden">Danh sách repository công khai</h2>
+      <div tabindex="0" role="region" aria-labelledby="reposHeading" class="table-wrapper">
+        <table id="repoTable" class="repo-table">
+          <caption class="visually-hidden">Danh sách repository và phân tích khả năng, điểm mạnh</caption>
+          <thead>
+            <tr>
+              <th scope="col">Repository</th>
+              <th scope="col">Lĩnh vực &amp; Stack</th>
+              <th scope="col">Ngôn ngữ</th>
+              <th scope="col">Khả năng &amp; Điểm mạnh</th>
+              <th scope="col">Stars / Forks</th>
+              <th scope="col">Cập nhật</th>
+              <th scope="col">Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody id="repoTableBody" data-testid="repo-list"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="repoDrawer" data-testid="repo-drawer" class="repo-drawer" popover="auto" aria-labelledby="drawerTitle">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <h1 id="drawerTitle" class="drawer-title">Chi tiết Repository</h1>
+        <p id="drawerMeta" class="drawer-meta"></p>
+      </div>
+      <button id="closeDrawerBtn" type="button" class="btn-secondary" aria-label="Đóng chi tiết repository">Đóng</button>
+    </div>
+
+    <div id="drawerBody" class="drawer-body">
+      <div id="drawerBadges" class="drawer-badges"></div>
+      <p id="drawerDescription" class="drawer-description"></p>
+      <div id="drawerLinks" class="drawer-links"></div>
+
+      <section class="drawer-section">
+        <h2>Khả năng &amp; Điểm mạnh</h2>
+        <ul id="drawerCapabilities" class="drawer-list"></ul>
+        <div id="drawerStrengths" class="skills"></div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Mức độ phù hợp theo nhu cầu</h2>
+        <div id="drawerNeedScores" class="need-scores-grid"></div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Phân bổ ngôn ngữ (Live)</h2>
+        <div id="drawerLanguages" class="skills"></div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>README</h2>
+        <div id="drawerReadme" class="drawer-readme"></div>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>
