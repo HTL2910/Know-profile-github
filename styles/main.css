@@ -35,10 +35,14 @@
   display: none !important;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   font-family: var(--font-sans);
   margin: 0;
-  padding: 18px 22px 36px;
+  padding: 14px 20px 44px;
   background-color: var(--bg-canvas);
   background-image:
     radial-gradient(circle at 12% -6%, rgba(56, 189, 248, 0.09), transparent 38%),
@@ -108,13 +112,14 @@ a:hover {
 
 /* Top Command Bar */
 .site-header {
-  max-width: 1480px;
-  margin: 0 auto 20px;
+  width: 100%;
+  margin: 0 0 16px;
   background: rgba(17, 24, 39, 0.9);
   border: 1px solid var(--border-default);
   border-radius: 12px;
-  padding: 16px 18px;
+  padding: 14px 18px;
   backdrop-filter: blur(10px);
+  transition: padding-inline-end 180ms ease;
 }
 
 .header-inner {
@@ -345,16 +350,17 @@ a.btn-secondary:hover {
 
 /* Asymmetric 2-Column Intelligence Workbench */
 .workbench-layout {
-  max-width: 1480px;
-  margin: 0 auto;
+  width: 100%;
+  margin: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
+  gap: 18px;
   align-items: start;
+  transition: padding-inline-end 180ms ease;
 }
 
 .workbench-layout.has-profile {
-  grid-template-columns: minmax(310px, 355px) minmax(0, 1fr);
+  grid-template-columns: minmax(280px, 325px) minmax(0, 1fr);
 }
 
 .dossier-rail {
@@ -660,7 +666,7 @@ a.btn-secondary:hover {
   color: var(--text-primary);
 }
 
-.chart-box canvas {
+.chart-box:not(.graph-box) canvas {
   max-height: 215px;
   width: 100%;
 }
@@ -719,18 +725,99 @@ a.btn-secondary:hover {
 }
 
 #knowledgeGraph {
-  height: 250px;
-  min-height: 220px;
+  height: 260px;
+  min-height: 240px;
   background: var(--bg-input);
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   overflow: hidden;
   position: relative;
-  flex: 1 1 auto;
+  flex: 0 0 auto;
+}
+
+#knowledgeGraph .vis-network,
+#knowledgeGraph canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
 }
 
 .graph-box.is-expanded #knowledgeGraph {
-  height: 460px;
+  height: 520px;
+}
+
+/* Language Avatar Thumbnails & Interactive Pills */
+.lang-avatar {
+  flex: 0 0 auto;
+  width: var(--lang-size, 20px);
+  height: var(--lang-size, 20px);
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  display: inline-grid;
+  place-items: center;
+  padding: 2px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.lang-avatar svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.lang-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lang-badge-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lang-avatar-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.lang-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 28px;
+  padding: 3px 8px 3px 5px;
+  border-radius: 7px;
+  border: 1px solid var(--border-default);
+  background: rgba(15, 23, 42, 0.78);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  max-width: 100%;
+}
+
+.lang-avatar-btn:hover {
+  border-color: rgba(56, 189, 248, 0.45);
+  background: var(--bg-muted);
+}
+
+.lang-avatar-btn.is-active {
+  border-color: var(--accent-cyan);
+  background: var(--accent-cyan-soft);
+  color: #e0f2fe;
+}
+
+.lang-chip-badge {
+  gap: 6px;
+  padding: 3px 8px 3px 4px;
 }
 
 .graph-fallback {
@@ -967,7 +1054,7 @@ a.btn-secondary:hover {
 
 .repo-table.view-cards tbody {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
   gap: 12px;
   padding: 12px;
 }
@@ -1241,8 +1328,8 @@ dialog.repo-drawer:is(:popover-open, [open]) {
   inset-inline-end: 0;
   inset-inline-start: auto;
   margin: 0;
-  inline-size: min(440px, 100vw);
-  max-inline-size: 100vw;
+  inline-size: min(440px, 100%);
+  max-inline-size: 100%;
   block-size: 100dvh;
   max-block-size: 100dvh;
   background: var(--bg-elevated);
@@ -1252,6 +1339,37 @@ dialog.repo-drawer:is(:popover-open, [open]) {
   box-shadow: -12px 0 32px rgba(1, 4, 9, 0.65);
   padding: 0;
   overscroll-behavior: contain;
+}
+
+.drawer-header-lead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.drawer-lang-avatar {
+  flex: 0 0 auto;
+  display: inline-flex;
+  padding-top: 2px;
+}
+
+@media (min-width: 1440px) {
+  :root {
+    --drawer-open-width: clamp(500px, 34vw, 640px);
+  }
+
+  dialog.repo-drawer:is(:popover-open, [open]) {
+    inline-size: var(--drawer-open-width);
+  }
+
+  body.is-drawer-open .site-header,
+  body.is-drawer-open .workbench-layout,
+  body:has(#repoDrawer:is(:popover-open, [open])) .site-header,
+  body:has(#repoDrawer:is(:popover-open, [open])) .workbench-layout {
+    padding-inline-end: calc(var(--drawer-open-width) + 18px);
+  }
 }
 
 .drawer-header {
@@ -1293,12 +1411,14 @@ dialog.repo-drawer:is(:popover-open, [open]) {
 
 .drawer-body {
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 16px;
   flex: 1 1 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   align-content: start;
+  overscroll-behavior: contain;
 }
 
 .drawer-body > *,
@@ -1475,6 +1595,10 @@ dialog.repo-drawer:is(:popover-open, [open]) {
 
   #knowledgeGraph {
     height: 300px;
+  }
+
+  .graph-box.is-expanded #knowledgeGraph {
+    height: 480px;
   }
 }
 

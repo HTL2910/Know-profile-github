@@ -48,7 +48,16 @@
     languageChartInstance = destroyInstance(languageChartInstance);
   }
 
-  function renderFallbackBars(container, items, total, emptyMessage) {
+  function getLanguageColor(label, idx) {
+    const LangIcons = root.KnowProfile && root.KnowProfile.LangIcons;
+    if (LangIcons && typeof LangIcons.getLangMeta === "function") {
+      const meta = LangIcons.getLangMeta(label);
+      if (meta && meta.color) return meta.color;
+    }
+    return PALETTE[idx % PALETTE.length];
+  }
+
+  function renderFallbackBars(container, items, total, emptyMessage, useLangColors) {
     if (!container) return;
     container.replaceChildren();
     container.hidden = false;
@@ -84,7 +93,9 @@
       const fill = document.createElement("div");
       fill.className = "fallback-bar-fill";
       fill.style.width = `${pct}%`;
-      fill.style.background = PALETTE[idx % PALETTE.length];
+      fill.style.background = useLangColors
+        ? getLanguageColor(entry.label, idx)
+        : PALETTE[idx % PALETTE.length];
 
       track.appendChild(fill);
       row.appendChild(meta);
@@ -155,7 +166,8 @@
         languageFallback,
         langItems,
         repos.length,
-        "Chưa có dữ liệu ngôn ngữ lập trình."
+        "Chưa có dữ liệu ngôn ngữ lập trình.",
+        true
       );
       return { usedFallback: true };
     }
@@ -229,7 +241,9 @@
                 data: langItems.map(function (item) {
                   return item.count;
                 }),
-                backgroundColor: "#38bdf8",
+                backgroundColor: langItems.map(function (item, idx) {
+                  return getLanguageColor(item.label, idx);
+                }),
                 borderRadius: 5,
               },
             ],
@@ -261,7 +275,8 @@
           languageFallback,
           langItems,
           repos.length,
-          "Chưa có dữ liệu ngôn ngữ lập trình."
+          "Chưa có dữ liệu ngôn ngữ lập trình.",
+          true
         );
       }
     }

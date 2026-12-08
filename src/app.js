@@ -7,7 +7,8 @@
     ns.GitHubApi,
     ns.Analyzer,
     ns.Charts,
-    ns.Graph
+    ns.Graph,
+    ns.LangIcons
   );
   ns.App = api;
   if (typeof module === "object" && module.exports) {
@@ -15,7 +16,7 @@
   }
 })(
   typeof globalThis !== "undefined" ? globalThis : window,
-  function (root, Sanitize, GitHubApi, Analyzer, Charts, Graph) {
+  function (root, Sanitize, GitHubApi, Analyzer, Charts, Graph, LangIcons) {
     "use strict";
 
     const DEFAULT_CRITERIA = {
@@ -74,6 +75,7 @@
         profileSummary: byId("profileSummary"),
         profileStats: byId("profileStats"),
         profileDomains: byId("profileDomains"),
+        profileLanguages: byId("profileLanguages"),
         profileTechStack: byId("profileTechStack"),
         profileStrengths: byId("profileStrengths"),
         profileFlagships: byId("profileFlagships"),
@@ -102,6 +104,7 @@
         repoTableBody: byId("repoTableBody"),
         backToTopBtn: byId("backToTopBtn"),
         repoDrawer: byId("repoDrawer"),
+        drawerLangAvatar: byId("drawerLangAvatar"),
         drawerTitle: byId("drawerTitle"),
         drawerMeta: byId("drawerMeta"),
         drawerBadges: byId("drawerBadges"),
@@ -376,6 +379,40 @@
         }
       }
 
+      if (els.profileLanguages) {
+        els.profileLanguages.replaceChildren();
+        const langs = Array.isArray(intel.topLanguages) ? intel.topLanguages : [];
+        langs.slice(0, 8).forEach(function (l) {
+          if (!l || !l.language) return;
+          const active = state.criteria.language === l.language;
+          const btn =
+            LangIcons && typeof LangIcons.createLangBadge === "function"
+              ? LangIcons.createLangBadge(l.language, {
+                  size: 20,
+                  asButton: true,
+                  className: `lang-avatar-btn${active ? " is-active" : ""}`,
+                  suffix: ` (${l.count})`,
+                })
+              : document.createElement("button");
+          if (!LangIcons || typeof LangIcons.createLangBadge !== "function") {
+            btn.type = "button";
+            btn.className = `lang-avatar-btn${active ? " is-active" : ""}`;
+            btn.textContent = `${l.language} (${l.count})`;
+          }
+          btn.setAttribute("data-lang-filter", l.language);
+          btn.setAttribute("aria-pressed", active ? "true" : "false");
+          btn.title = `Lọc repository viết bằng ${l.language}`;
+          btn.addEventListener("click", function () {
+            state.criteria.language =
+              state.criteria.language === l.language ? "all" : l.language;
+            state.currentPage = 1;
+            syncFilterControlsFromCriteria();
+            applyFiltersAndRender();
+          });
+          els.profileLanguages.appendChild(btn);
+        });
+      }
+
       if (els.profileTechStack) {
         els.profileTechStack.replaceChildren();
         const stack = Array.isArray(intel.topTechStack) ? intel.topTechStack : [];
@@ -516,6 +553,11 @@
     function syncFilterControlsFromCriteria() {
       document.querySelectorAll("[data-need]").forEach(function (btn) {
         const active = btn.getAttribute("data-need") === state.criteria.need;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      document.querySelectorAll("[data-lang-filter]").forEach(function (btn) {
+        const active = btn.getAttribute("data-lang-filter") === state.criteria.language;
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-pressed", active ? "true" : "false");
       });
@@ -722,9 +764,18 @@
         domainTd.appendChild(domainWrap);
         tr.appendChild(domainTd);
 
-        // Col 3: Language
+        // Col 3: Language with SVG avatar thumbnail
         const langTd = document.createElement("td");
-        langTd.textContent = repo.language ? safeText(repo.language, 48, "-") : "-";
+        if (repo.language) {
+          const cleanLang = safeText(repo.language, 48, "-");
+          if (LangIcons && typeof LangIcons.createLangBadge === "function") {
+            langTd.appendChild(LangIcons.createLangBadge(cleanLang, { size: 20 }));
+          } else {
+            langTd.textContent = cleanLang;
+          }
+        } else {
+          langTd.textContent = "-";
+        }
         tr.appendChild(langTd);
 
         // Col 4: Capabilities & Strengths
@@ -1028,6 +1079,14 @@
     }
 
     function renderDrawerAnalysis(repo) {
+      if (els.drawerLangAvatar) {
+        els.drawerLangAvatar.replaceChildren();
+        if (LangIcons && typeof LangIcons.createLangAvatar === "function") {
+          els.drawerLangAvatar.appendChild(
+            LangIcons.createLangAvatar(repo.language || "(None)", 36)
+          );
+        }
+      }
       if (els.drawerTitle) {
         els.drawerTitle.textContent = repo.name || "Chi tiết Repository";
       }
@@ -1185,10 +1244,20 @@
         })
         .forEach(function (pair) {
           const pct = ((pair[1] / total) * 100).toFixed(1);
-          const chip = document.createElement("span");
-          chip.className = "badge badge-info";
-          chip.textContent = `${pair[0]} · ${pct}%`;
-          els.drawerLanguages.appendChild(chip);
+          if (LangIcons && typeof LangIcons.createLangBadge === "function") {
+            els.drawerLanguages.appendChild(
+              LangIcons.createLangBadge(pair[0], {
+                size: 18,
+                className: "badge badge-info lang-chip-badge",
+                suffix: ` · ${pct}%`,
+              })
+            );
+          } else {
+            const chip = document.createElement("span");
+            chip.className = "badge badge-info";
+            chip.textContent = `${pair[0]} · ${pct}%`;
+            els.drawerLanguages.appendChild(chip);
+          }
         });
     }
 
@@ -1251,6 +1320,7 @@
           els.repoDrawer.setAttribute("open", "");
         }
       }
+      syncDrawerBodyState(true);
 
       if (cachedEnrichment || !GitHubApi) return;
 
@@ -1363,6 +1433,17 @@
       }
     }
 
+    function syncDrawerBodyState(isOpen) {
+      if (typeof document === "undefined" || !document.body) return;
+      const wasOpen = document.body.classList.contains("is-drawer-open");
+      document.body.classList.toggle("is-drawer-open", Boolean(isOpen));
+      if (wasOpen !== Boolean(isOpen) && Graph && typeof Graph.fitGraph === "function") {
+        setTimeout(function () {
+          Graph.fitGraph();
+        }, 210);
+      }
+    }
+
     function closeRepoDrawer() {
       if (!els.repoDrawer) return;
       if (typeof els.repoDrawer.hidePopover === "function") {
@@ -1374,6 +1455,7 @@
       } else {
         els.repoDrawer.removeAttribute("open");
       }
+      syncDrawerBodyState(false);
     }
 
     function updateUrlQueryUsername(username) {
@@ -1627,6 +1709,14 @@
 
       if (els.closeDrawerBtn) {
         els.closeDrawerBtn.addEventListener("click", closeRepoDrawer);
+      }
+
+      if (els.repoDrawer) {
+        els.repoDrawer.addEventListener("toggle", function (e) {
+          if (e && typeof e.newState === "string") {
+            syncDrawerBodyState(e.newState === "open");
+          }
+        });
       }
 
       if (els.repoDrawer && typeof els.repoDrawer.showPopover !== "function") {

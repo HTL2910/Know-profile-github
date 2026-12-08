@@ -10,7 +10,12 @@
   "use strict";
 
   let networkInstance = null;
+  let graphContainer = null;
+  let resizeObserver = null;
+  let resizeRafId = null;
   let fitTimerId = null;
+  let lastMeasuredWidth = 0;
+  let lastMeasuredHeight = 0;
 
   function cleanLabel(value, maxLen, fallback) {
     if (Sanitize && typeof Sanitize.cleanText === "function") {
@@ -33,11 +38,47 @@
     return box;
   }
 
+  function resizeAndFitGraph(shouldFit) {
+    if (!networkInstance || !graphContainer) return;
+    const width = Math.max(240, Math.round(graphContainer.clientWidth || 0));
+    const height = Math.max(220, Math.round(graphContainer.clientHeight || 0));
+    lastMeasuredWidth = width;
+    lastMeasuredHeight = height;
+    try {
+      if (typeof networkInstance.setSize === "function") {
+        networkInstance.setSize(`${width}px`, `${height}px`);
+      }
+      if (typeof networkInstance.redraw === "function") {
+        networkInstance.redraw();
+      }
+      if (shouldFit && typeof networkInstance.fit === "function") {
+        networkInstance.fit();
+      }
+    } catch (_) {
+      // Ignore fit errors if container resized/hidden
+    }
+  }
+
   function destroyGraph() {
     if (fitTimerId !== null) {
       clearTimeout(fitTimerId);
       fitTimerId = null;
     }
+    if (resizeRafId !== null && typeof root.cancelAnimationFrame === "function") {
+      root.cancelAnimationFrame(resizeRafId);
+      resizeRafId = null;
+    }
+    if (resizeObserver && typeof resizeObserver.disconnect === "function") {
+      try {
+        resizeObserver.disconnect();
+      } catch (_) {
+        // Ignore observer teardown errors
+      }
+    }
+    resizeObserver = null;
+    graphContainer = null;
+    lastMeasuredWidth = 0;
+    lastMeasuredHeight = 0;
     if (networkInstance && typeof networkInstance.destroy === "function") {
       try {
         networkInstance.destroy();
@@ -286,14 +327,26 @@
       });
 
       const langIdByName = new Map();
+      const LangIcons = root.KnowProfile && root.KnowProfile.LangIcons;
       model.languages.forEach(function (l, idx) {
         const id = `lang:${idx}`;
         langIdByName.set(l.name, id);
+        const langMeta =
+          LangIcons && typeof LangIcons.getLangMeta === "function"
+            ? LangIcons.getLangMeta(l.name)
+            : null;
         nodes.push({
           id,
           label: cleanLabel(l.name, 22, "Lang"),
           title: createPlainTooltip([`Ngôn ngữ: ${l.name}`, `${l.count} repositories`]),
-          color: "#fbbf24",
+          color: langMeta
+            ? {
+                background: langMeta.color,
+                border: langMeta.border || "#fbbf24",
+                highlight: { background: langMeta.color, border: "#ffffff" },
+                hover: { background: langMeta.color, border: "#ffffff" },
+              }
+            : "#fbbf24",
           size: 15 + Math.min(10, l.count * 2),
           font: { color: "#ffffff", size: 11 },
         });
@@ -375,6 +428,9 @@
         edges: new root.vis.DataSet(edges),
       };
       const visOptions = {
+        autoResize: true,
+        width: "100%",
+        height: "100%",
         physics: {
           stabilization: { iterations: 90 },
           barnesHut: { gravitationalConstant: -11000, springLength: 165 },
@@ -390,6 +446,7 @@
         },
       };
 
+      graphContainer = container;
       networkInstance = new root.vis.Network(container, data, visOptions);
       networkInstance.on("click", function (params) {
         if (!params || !Array.isArray(params.nodes) || params.nodes.length === 0) {
@@ -402,15 +459,38 @@
         }
       });
 
+      if (typeof networkInstance.once === "function") {
+        networkInstance.once("stabilizationIterationsDone", function () {
+          resizeAndFitGraph(true);
+        });
+      }
+
+      if (typeof root.ResizeObserver === "function") {
+        resizeObserver = new root.ResizeObserver(function () {
+          if (!graphContainer || !networkInstance) return;
+          const w = Math.round(graphContainer.clientWidth || 0);
+          const h = Math.round(graphContainer.clientHeight || 0);
+          if (w <= 0 || h <= 0) return;
+          if (w === lastMeasuredWidth && h === lastMeasuredHeight) return;
+          if (typeof root.requestAnimationFrame === "function") {
+            if (resizeRafId !== null && typeof root.cancelAnimationFrame === "function") {
+              root.cancelAnimationFrame(resizeRafId);
+            }
+            resizeRafId = root.requestAnimationFrame(function () {
+              resizeRafId = null;
+              resizeAndFitGraph(true);
+            });
+          } else {
+            resizeAndFitGraph(true);
+          }
+        });
+        resizeObserver.observe(container);
+      }
+
+      resizeAndFitGraph(false);
       fitTimerId = setTimeout(function () {
         fitTimerId = null;
-        if (networkInstance && typeof networkInstance.fit === "function") {
-          try {
-            networkInstance.fit();
-          } catch (_) {
-            // Ignore fit errors if container resized/hidden
-          }
-        }
+        resizeAndFitGraph(true);
       }, 350);
 
       return { usedFallback: false };
@@ -422,14 +502,21 @@
   }
 
   function fitGraph() {
-    if (networkInstance && typeof networkInstance.fit === "function") {
-      try {
-        networkInstance.redraw?.();
-        networkInstance.fit();
-      } catch (_) {
-        // Ignore fit errors
-      }
+    if (!networkInstance) return;
+    if (fitTimerId !== null) {
+      clearTimeout(fitTimerId);
+      fitTimerId = null;
     }
+    resizeAndFitGraph(true);
+    if (typeof root.requestAnimationFrame === "function") {
+      root.requestAnimationFrame(function () {
+        resizeAndFitGraph(true);
+      });
+    }
+    fitTimerId = setTimeout(function () {
+      fitTimerId = null;
+      resizeAndFitGraph(true);
+    }, 200);
   }
 
   return {
