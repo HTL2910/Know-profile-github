@@ -11,15 +11,15 @@ Công cụ web tĩnh thuần HTML/CSS/JS chạy hoàn toàn phía client, kế t
 
 ## Ảnh minh họa thực tế (Live Evidence — `@Hathanhlong2002`)
 
-Chụp trực tiếp từ bản triển khai GitHub Pages (`https://htl2910.github.io/Know-profile-github/?user=Hathanhlong2002` — phân tích 27 repository công khai của `@Hathanhlong2002`, 0 lỗi console):
+Chụp từ giao diện mới (layout bám trái tràn màn hình `1600×960`, Knowledge Graph mở rộng đầy khung, avatar ngôn ngữ SVG và Drawer chi tiết song song — phân tích repository công khai của `@Hathanhlong2002`, 0 lỗi console):
 
-### 1. Tổng quan hồ sơ chuyên môn, lĩnh vực & điểm mạnh
+### 1. Tổng quan hồ sơ chuyên môn, avatar ngôn ngữ & điểm mạnh
 ![Tổng quan hồ sơ Hathanhlong2002](docs/screenshots/hathanhlong2002-overview.png)
 
-### 2. Knowledge Graph tương tác, bộ lọc theo nhu cầu & danh sách repository
+### 2. Knowledge Graph mở rộng đầy khung, bộ lọc nhu cầu & thẻ repository
 ![Knowledge Graph và danh sách repository Hathanhlong2002](docs/screenshots/hathanhlong2002-graph-and-repos.png)
 
-### 3. Drawer chi tiết repository, chấm điểm nhu cầu & README động
+### 3. Drawer chi tiết song song, phân bổ ngôn ngữ live & README an toàn
 ![Drawer chi tiết repository của Hathanhlong2002](docs/screenshots/hathanhlong2002-drawer.png)
 
 ## Tính năng chính
@@ -39,8 +39,8 @@ Chụp trực tiếp từ bản triển khai GitHub Pages (`https://htl2910.gith
 
 3. **Khám phá theo nhu cầu & Trực quan hóa**
    - 5 chế độ lọc theo nhu cầu: **Tất cả**, **Học tập & Tham khảo**, **Sử dụng trực tiếp**, **Fork về cải tiến**, **Đóng góp / Nghiên cứu**, kèm bộ lọc Lĩnh vực, Ngôn ngữ, Nguồn gốc, Sắp xếp và Tìm kiếm tức thì (hỗ trợ bỏ dấu tiếng Việt).
-   - Biểu đồ phân bổ lĩnh vực & ngôn ngữ (Chart.js `4.4.1`) và **Knowledge Graph** tương tác (`User ↔ Lĩnh vực ↔ Công nghệ/Ngôn ngữ ↔ Repository` bằng `vis-network 9.1.9`), tự động chuyển sang DOM fallback nếu CDN bị chặn hoặc offline.
-   - Bảng repository responsive theo `@container` query + Drawer chi tiết (`<dialog>`) hiển thị khả năng, điểm mạnh, điểm phù hợp nhu cầu, phân bổ ngôn ngữ live và README.
+   - Biểu đồ phân bổ lĩnh vực & ngôn ngữ theo màu nhận diện (Chart.js `4.4.1`), **Knowledge Graph** tương tác có nút **Mở rộng / Thu gọn** (`User ↔ Lĩnh vực ↔ Công nghệ/Ngôn ngữ ↔ Repository` bằng `vis-network 9.1.9`), cùng thumbnail **avatar SVG ngôn ngữ** ngoại tuyến (`src/lang-icons.js`), tự động chuyển sang DOM fallback nếu CDN bị chặn hoặc offline.
+   - Hỗ trợ cả chế độ **Thẻ** & **Bảng** phân trang cho hồ sơ 1.000+ repository, giao diện bám trái tràn màn hình và Drawer chi tiết (`<dialog>`) mở song song bên phải trên màn hình rộng, hiển thị khả năng, điểm mạnh, điểm phù hợp nhu cầu, phân bổ ngôn ngữ live và README hỗ trợ HTML an toàn / bảng GFM.
 
 4. **An toàn DOM & Bảo mật XSS**
    - Tuyệt đối không sử dụng `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` hay inline `on*` handlers.
@@ -56,11 +56,12 @@ Know-profile-github/
 │   └── main.css                # Giao diện GitHub Dark, responsive table & modal drawer
 ├── src/
 │   ├── sanitize.js             # Kiểm tra username/URL, safeHttpUrl, decodeBase64Utf8
+│   ├── lang-icons.js           # SVG avatar nhận diện 30+ ngôn ngữ lập trình (zero-XSS)
 │   ├── github-api.js           # Client gọi GitHub API, phân trang, cache, lazy enrichment
 │   ├── analyzer.js             # Thuật toán phân loại domain, hồ sơ & gợi ý theo nhu cầu
 │   ├── charts.js               # Biểu đồ Chart.js + DOM fallback khi offline
-│   ├── graph.js                # Knowledge Graph vis-network + DOM fallback khi offline
-│   └── app.js                  # Controller giao diện & Markdown renderer an toàn
+│   ├── graph.js                # Knowledge Graph vis-network (ResizeObserver) + DOM fallback
+│   └── app.js                  # Controller giao diện, phân trang 1.000+ repo & Markdown renderer an toàn
 ├── tests/
 │   ├── fixtures/               # Mock payload cho unit tests
 │   ├── unit/                   # Kiểm thử đơn vị bằng Node test runner

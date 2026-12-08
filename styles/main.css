@@ -1579,6 +1579,64 @@ dialog.repo-drawer:is(:popover-open, [open]) {
   color: var(--text-muted);
 }
 
+.drawer-readme .readme-align-center {
+  text-align: center;
+}
+
+.drawer-readme .readme-hr {
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  margin: 12px 0;
+}
+
+.drawer-readme kbd {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-surface);
+}
+
+.drawer-readme details {
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 8px 0;
+  background: rgba(15, 23, 42, 0.45);
+}
+
+.drawer-readme summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--accent-cyan);
+}
+
+.readme-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.readme-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.readme-table th,
+.readme-table td {
+  border: 1px solid var(--border-subtle);
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.readme-table th {
+  background: var(--bg-surface);
+  font-weight: 600;
+}
+
 .muted-text {
   color: var(--text-muted);
 }

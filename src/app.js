@@ -886,11 +886,38 @@
       renderGraph();
     }
 
-    function appendInlineMarkdown(parent, text) {
+    function hasUnsafeHtmlAttr(attrStr) {
+      const raw = String(attrStr || "");
+      return (
+        /\bon[a-z]+\s*=/i.test(raw) ||
+        /(?:javascript|vbscript|data)\s*:/i.test(raw)
+      );
+    }
+
+    function extractHtmlAttr(attrStr, attrName) {
+      const raw = String(attrStr || "");
+      const re = new RegExp(
+        `(?:^|\\s)${attrName}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s"'>]+))`,
+        "i"
+      );
+      const m = raw.match(re);
+      if (!m) return "";
+      return (m[1] != null ? m[1] : m[2] != null ? m[2] : m[3] || "").trim();
+    }
+
+    function appendInlineMarkdown(parent, text, depth) {
+      const src = String(text || "");
+      const curDepth = Number.isFinite(depth) ? depth : 0;
+      if (!src) return;
+      if (curDepth >= 6) {
+        parent.appendChild(document.createTextNode(src));
+        return;
+      }
+
       const urlBody = "(?:[^()\\s]|\\([^()\\s]*\\))+";
       const tokenRe = new RegExp(
-        `(\\[!\\[[^\\]]*\\]\\(${urlBody}\\)\\]\\(${urlBody}\\)|!\\[[^\\]]*\\]\\(${urlBody}\\)|\\[[^\\]]+\\]\\(${urlBody}\\)|\`[^\`]+\`|\\*\\*[^*]+\\*\\*)`,
-        "g"
+        `(\\[!\\[[^\\]]*\\]\\(${urlBody}\\)\\]\\(${urlBody}\\)|!\\[[^\\]]*\\]\\(${urlBody}\\)|\\[[^\\]]+\\]\\(${urlBody}\\)|\`[^\`]+\`|\\*\\*[^*]+\\*\\*|\\*[^*\\s][^*]*?\\*|<!--[\\s\\S]*?-->|<br\\s*\\/?>|<img\\b[^>]*>|<a\\b[^>]*>[\\s\\S]*?<\\/a>|<(?:strong|b|em|i|del|s|kbd|code|sup|sub|span)\\b[^>]*>[\\s\\S]*?<\\/(?:strong|b|em|i|del|s|kbd|code|sup|sub|span)>)`,
+        "gi"
       );
       const linkedBadgeRe = new RegExp(
         `^\\[!\\[([^\\]]*)\\]\\(${urlBody}\\)\\]\\((${urlBody})\\)$`
@@ -899,14 +926,71 @@
       let lastIndex = 0;
       let match;
 
-      while ((match = tokenRe.exec(text)) !== null) {
+      while ((match = tokenRe.exec(src)) !== null) {
         if (match.index > lastIndex) {
           parent.appendChild(
-            document.createTextNode(text.slice(lastIndex, match.index))
+            document.createTextNode(src.slice(lastIndex, match.index))
           );
         }
         const token = match[0];
-        if (token.startsWith("[![")) {
+        const lowerToken = token.toLowerCase();
+
+        if (token.startsWith("<!--")) {
+          // Strip benign HTML comment without emitting literal syntax
+        } else if (/^<br\s*\/?>$/i.test(token)) {
+          parent.appendChild(document.createElement("br"));
+        } else if (lowerToken.startsWith("<img")) {
+          const imgMatch = token.match(/^<img\b([^>]*)>$/i);
+          const attrs = imgMatch ? imgMatch[1] : "";
+          const imgSrc = !hasUnsafeHtmlAttr(attrs)
+            ? safeUrl(extractHtmlAttr(attrs, "src"))
+            : "";
+          if (imgSrc) {
+            const alt = safeText(extractHtmlAttr(attrs, "alt"), 48, "hình ảnh");
+            const span = document.createElement("span");
+            span.className = "muted-text";
+            span.textContent = `[Ảnh: ${alt}]`;
+            parent.appendChild(span);
+          } else {
+            // Preserve malicious/invalid img payloads as literal harmless plain text
+            parent.appendChild(document.createTextNode(token));
+          }
+        } else if (lowerToken.startsWith("<a")) {
+          const aMatch = token.match(/^<a\b([^>]*)>([\s\S]*?)<\/a>$/i);
+          if (aMatch && !hasUnsafeHtmlAttr(aMatch[1])) {
+            const href = safeUrl(extractHtmlAttr(aMatch[1], "href"));
+            if (href) {
+              const link = document.createElement("a");
+              link.href = href;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              appendInlineMarkdown(link, aMatch[2], curDepth + 1);
+              parent.appendChild(link);
+            } else {
+              appendInlineMarkdown(parent, aMatch[2], curDepth + 1);
+            }
+          } else {
+            parent.appendChild(document.createTextNode(token));
+          }
+        } else if (token.startsWith("<")) {
+          const tagMatch = token.match(
+            /^<(strong|b|em|i|del|s|kbd|code|sup|sub|span)\b([^>]*)>([\s\S]*?)<\/\1>$/i
+          );
+          if (tagMatch && !hasUnsafeHtmlAttr(tagMatch[2])) {
+            const rawTag = tagMatch[1].toLowerCase();
+            const tagMap = { b: "strong", i: "em", s: "del" };
+            const domTag = tagMap[rawTag] || rawTag;
+            const el = document.createElement(domTag);
+            if (domTag === "code" || domTag === "kbd") {
+              el.textContent = tagMatch[3];
+            } else {
+              appendInlineMarkdown(el, tagMatch[3], curDepth + 1);
+            }
+            parent.appendChild(el);
+          } else {
+            parent.appendChild(document.createTextNode(token));
+          }
+        } else if (token.startsWith("[![")) {
           // Render linked badges as external link to outer URL with safe plain-text label (never <img>)
           const badgeMatch = token.match(linkedBadgeRe);
           if (badgeMatch) {
@@ -951,15 +1035,28 @@
           parent.appendChild(code);
         } else if (token.startsWith("**")) {
           const strong = document.createElement("strong");
-          strong.textContent = token.slice(2, -2);
+          appendInlineMarkdown(strong, token.slice(2, -2), curDepth + 1);
           parent.appendChild(strong);
+        } else if (token.startsWith("*")) {
+          const em = document.createElement("em");
+          appendInlineMarkdown(em, token.slice(1, -1), curDepth + 1);
+          parent.appendChild(em);
         }
         lastIndex = tokenRe.lastIndex;
       }
 
-      if (lastIndex < text.length) {
-        parent.appendChild(document.createTextNode(text.slice(lastIndex)));
+      if (lastIndex < src.length) {
+        parent.appendChild(document.createTextNode(src.slice(lastIndex)));
       }
+    }
+
+    function splitTableRow(line) {
+      let trimmed = String(line || "").trim();
+      if (trimmed.startsWith("|")) trimmed = trimmed.slice(1);
+      if (trimmed.endsWith("|")) trimmed = trimmed.slice(0, -1);
+      return trimmed.split("|").map(function (cell) {
+        return cell.trim();
+      });
     }
 
     function renderMarkdownSafeDom(container, markdownText) {
@@ -978,6 +1075,19 @@
       const lines = normalized.split("\n");
       let idx = 0;
       let renderedBlocks = 0;
+      let centerDepth = 0;
+      const targetStack = [container];
+
+      function activeTarget() {
+        return targetStack[targetStack.length - 1];
+      }
+
+      function applyCenterIfNeeded(el, attrs) {
+        const align = extractHtmlAttr(attrs, "align").toLowerCase();
+        if (align === "center" || (align !== "left" && align !== "right" && centerDepth > 0)) {
+          el.classList.add("readme-align-center");
+        }
+      }
 
       while (idx < lines.length && renderedBlocks < 250) {
         const line = lines[idx];
@@ -1000,7 +1110,222 @@
           const code = document.createElement("code");
           code.textContent = codeLines.join("\n");
           pre.appendChild(code);
-          container.appendChild(pre);
+          activeTarget().appendChild(pre);
+          renderedBlocks += 1;
+          continue;
+        }
+
+        // Skip multi-line HTML comments outside code blocks
+        if (trimmed.startsWith("<!--")) {
+          while (idx < lines.length && !lines[idx].includes("-->")) {
+            idx += 1;
+          }
+          idx += 1;
+          continue;
+        }
+
+        // Horizontal rule (Markdown or safe <hr>)
+        if (/^(?:---+|\*\*\*+|___+|<hr\b[^>]*\/?>)$/i.test(trimmed) && !hasUnsafeHtmlAttr(trimmed)) {
+          const hr = document.createElement("hr");
+          hr.className = "readme-hr";
+          activeTarget().appendChild(hr);
+          renderedBlocks += 1;
+          idx += 1;
+          continue;
+        }
+
+        // Safe <details> / </details> / <summary>
+        const detailsOpen = trimmed.match(/^<details\b([^>]*)>$/i);
+        if (detailsOpen && !hasUnsafeHtmlAttr(detailsOpen[1])) {
+          const detailsEl = document.createElement("details");
+          if (/\bopen\b/i.test(detailsOpen[1])) {
+            detailsEl.open = true;
+          }
+          activeTarget().appendChild(detailsEl);
+          targetStack.push(detailsEl);
+          idx += 1;
+          continue;
+        }
+
+        if (/^<\/details>$/i.test(trimmed)) {
+          if (targetStack.length > 1) targetStack.pop();
+          idx += 1;
+          continue;
+        }
+
+        const summaryMatch = trimmed.match(/^<summary\b([^>]*)>([\s\S]*?)<\/summary>$/i);
+        if (summaryMatch && !hasUnsafeHtmlAttr(summaryMatch[1])) {
+          const sumEl = document.createElement("summary");
+          appendInlineMarkdown(sumEl, summaryMatch[2], 0);
+          activeTarget().appendChild(sumEl);
+          renderedBlocks += 1;
+          idx += 1;
+          continue;
+        }
+
+        // Safe <div [align="center"]> / </div> / <center> wrappers
+        const divOpenOnly = trimmed.match(/^<(div|center)\b([^>]*)>$/i);
+        if (divOpenOnly && !hasUnsafeHtmlAttr(divOpenOnly[2])) {
+          const alignVal =
+            divOpenOnly[1].toLowerCase() === "center"
+              ? "center"
+              : extractHtmlAttr(divOpenOnly[2], "align").toLowerCase();
+          if (alignVal === "center") centerDepth += 1;
+          idx += 1;
+          continue;
+        }
+
+        if (/^<\/(?:div|center|ul|ol)>$/i.test(trimmed)) {
+          if (/^<\/center>$/i.test(trimmed) || centerDepth > 0) {
+            if (/^<\/(?:div|center)>$/i.test(trimmed) && centerDepth > 0) {
+              centerDepth -= 1;
+            }
+          }
+          idx += 1;
+          continue;
+        }
+
+        if (/^<(?:ul|ol)\b([^>]*)>$/i.test(trimmed) && !hasUnsafeHtmlAttr(trimmed)) {
+          idx += 1;
+          continue;
+        }
+
+        // Inline <div> or <center> single line: <div align="center">Content</div>
+        const inlineDivMatch = trimmed.match(/^<(div|center)\b([^>]*)>([\s\S]*?)<\/\1>$/i);
+        if (inlineDivMatch && !hasUnsafeHtmlAttr(inlineDivMatch[2])) {
+          const p = document.createElement("p");
+          if (
+            inlineDivMatch[1].toLowerCase() === "center" ||
+            extractHtmlAttr(inlineDivMatch[2], "align").toLowerCase() === "center" ||
+            centerDepth > 0
+          ) {
+            p.classList.add("readme-align-center");
+          }
+          appendInlineMarkdown(p, inlineDivMatch[3], 0);
+          activeTarget().appendChild(p);
+          renderedBlocks += 1;
+          idx += 1;
+          continue;
+        }
+
+        // Single-line HTML heading <h1..h6 ...>...</h1..h6>
+        const htmlHeadingMatch = trimmed.match(/^<h([1-6])\b([^>]*)>([\s\S]*?)<\/h\1>$/i);
+        if (htmlHeadingMatch && !hasUnsafeHtmlAttr(htmlHeadingMatch[2])) {
+          const level = Math.min(5, Number(htmlHeadingMatch[1]) + 2);
+          const heading = document.createElement(`h${level}`);
+          applyCenterIfNeeded(heading, htmlHeadingMatch[2]);
+          appendInlineMarkdown(heading, htmlHeadingMatch[3], 0);
+          activeTarget().appendChild(heading);
+          renderedBlocks += 1;
+          idx += 1;
+          continue;
+        }
+
+        // HTML <li>...</li>
+        if (/^<li\b/i.test(trimmed)) {
+          const ul = document.createElement("ul");
+          while (idx < lines.length && /^<li\b/i.test(lines[idx].trim())) {
+            const liLine = lines[idx].trim();
+            const liMatch = liLine.match(/^<li\b([^>]*)>([\s\S]*?)<\/li>$/i);
+            if (!liMatch || hasUnsafeHtmlAttr(liMatch[1])) break;
+            const li = document.createElement("li");
+            appendInlineMarkdown(li, liMatch[2], 0);
+            ul.appendChild(li);
+            idx += 1;
+          }
+          if (ul.children.length > 0) {
+            activeTarget().appendChild(ul);
+            renderedBlocks += 1;
+            continue;
+          }
+        }
+
+        // Safe <p ...>...</p> (single line, multiple consecutive <p> on one line, or multi-line <p>...</p>)
+        if (/^<p\b/i.test(trimmed)) {
+          let buf = trimmed;
+          let probe = idx + 1;
+          while (
+            probe < lines.length &&
+            probe - idx < 20 &&
+            !/<\/p>\s*$/i.test(buf) &&
+            !hasUnsafeHtmlAttr(buf)
+          ) {
+            const nextTrimmed = lines[probe].trim();
+            if (!nextTrimmed) break;
+            buf += " " + nextTrimmed;
+            probe += 1;
+          }
+          const pBlocks = [];
+          const pRe = /<p\b([^>]*)>([\s\S]*?)<\/p>/gi;
+          let lastEnd = 0;
+          let pm;
+          let allSafe = true;
+          while ((pm = pRe.exec(buf)) !== null) {
+            if (buf.slice(lastEnd, pm.index).trim()) {
+              allSafe = false;
+              break;
+            }
+            if (hasUnsafeHtmlAttr(pm[1])) {
+              allSafe = false;
+              break;
+            }
+            pBlocks.push({ attrs: pm[1], body: pm[2] });
+            lastEnd = pRe.lastIndex;
+          }
+          if (allSafe && pBlocks.length > 0 && !buf.slice(lastEnd).trim()) {
+            pBlocks.forEach(function (blk) {
+              const p = document.createElement("p");
+              applyCenterIfNeeded(p, blk.attrs);
+              appendInlineMarkdown(p, blk.body, 0);
+              activeTarget().appendChild(p);
+              renderedBlocks += 1;
+            });
+            idx = probe;
+            continue;
+          }
+        }
+
+        // GFM pipe table
+        if (
+          trimmed.includes("|") &&
+          idx + 1 < lines.length &&
+          /^\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?$/.test(lines[idx + 1].trim())
+        ) {
+          const headerCells = splitTableRow(trimmed);
+          const wrap = document.createElement("div");
+          wrap.className = "readme-table-wrap";
+          const table = document.createElement("table");
+          table.className = "readme-table";
+          const thead = document.createElement("thead");
+          const headTr = document.createElement("tr");
+          headerCells.forEach(function (cell) {
+            const th = document.createElement("th");
+            appendInlineMarkdown(th, cell, 0);
+            headTr.appendChild(th);
+          });
+          thead.appendChild(headTr);
+          table.appendChild(thead);
+
+          const tbody = document.createElement("tbody");
+          idx += 2;
+          while (idx < lines.length) {
+            const rowTrimmed = lines[idx].trim();
+            if (!rowTrimmed || !rowTrimmed.includes("|") || rowTrimmed.startsWith("```")) {
+              break;
+            }
+            const cells = splitTableRow(rowTrimmed);
+            const tr = document.createElement("tr");
+            cells.forEach(function (cell) {
+              const td = document.createElement("td");
+              appendInlineMarkdown(td, cell, 0);
+              tr.appendChild(td);
+            });
+            tbody.appendChild(tr);
+            idx += 1;
+          }
+          table.appendChild(tbody);
+          wrap.appendChild(table);
+          activeTarget().appendChild(wrap);
           renderedBlocks += 1;
           continue;
         }
@@ -1009,8 +1334,9 @@
         if (headingMatch) {
           const level = Math.min(5, headingMatch[1].length + 2);
           const heading = document.createElement(`h${level}`);
-          appendInlineMarkdown(heading, headingMatch[2]);
-          container.appendChild(heading);
+          if (centerDepth > 0) heading.classList.add("readme-align-center");
+          appendInlineMarkdown(heading, headingMatch[2], 0);
+          activeTarget().appendChild(heading);
           renderedBlocks += 1;
           idx += 1;
           continue;
@@ -1023,8 +1349,8 @@
             quoteLines.push(lines[idx].trim().replace(/^>\s?/, ""));
             idx += 1;
           }
-          appendInlineMarkdown(bq, quoteLines.join(" "));
-          container.appendChild(bq);
+          appendInlineMarkdown(bq, quoteLines.join(" "), 0);
+          activeTarget().appendChild(bq);
           renderedBlocks += 1;
           continue;
         }
@@ -1033,11 +1359,11 @@
           const ul = document.createElement("ul");
           while (idx < lines.length && /^[-*+]\s+/.test(lines[idx].trim())) {
             const li = document.createElement("li");
-            appendInlineMarkdown(li, lines[idx].trim().replace(/^[-*+]\s+/, ""));
+            appendInlineMarkdown(li, lines[idx].trim().replace(/^[-*+]\s+/, ""), 0);
             ul.appendChild(li);
             idx += 1;
           }
-          container.appendChild(ul);
+          activeTarget().appendChild(ul);
           renderedBlocks += 1;
           continue;
         }
@@ -1046,11 +1372,11 @@
           const ol = document.createElement("ol");
           while (idx < lines.length && /^\d+\.\s+/.test(lines[idx].trim())) {
             const li = document.createElement("li");
-            appendInlineMarkdown(li, lines[idx].trim().replace(/^\d+\.\s+/, ""));
+            appendInlineMarkdown(li, lines[idx].trim().replace(/^\d+\.\s+/, ""), 0);
             ol.appendChild(li);
             idx += 1;
           }
-          container.appendChild(ol);
+          activeTarget().appendChild(ol);
           renderedBlocks += 1;
           continue;
         }
@@ -1061,6 +1387,10 @@
           if (
             !cur ||
             cur.startsWith("```") ||
+            cur.startsWith("<!--") ||
+            /^<p\b/i.test(cur) ||
+            /^<\/?(?:div|center|details|summary|h[1-6]|hr|ul|ol|li)\b/i.test(cur) ||
+            /^(?:---+|\*\*\*+|___+)$/.test(cur) ||
             /^#{1,6}\s+/.test(cur) ||
             cur.startsWith(">") ||
             /^[-*+]\s+/.test(cur) ||
@@ -1072,8 +1402,9 @@
           idx += 1;
         }
         const p = document.createElement("p");
-        appendInlineMarkdown(p, paraLines.join(" "));
-        container.appendChild(p);
+        if (centerDepth > 0) p.classList.add("readme-align-center");
+        appendInlineMarkdown(p, paraLines.join(" "), 0);
+        activeTarget().appendChild(p);
         renderedBlocks += 1;
       }
     }
