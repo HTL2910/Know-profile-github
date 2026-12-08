@@ -22,6 +22,9 @@ Chụp từ giao diện mới (layout bám trái tràn màn hình `1600×960`, K
 ### 3. Drawer chi tiết song song, phân bổ ngôn ngữ live & README an toàn
 ![Drawer chi tiết repository của Hathanhlong2002](docs/screenshots/hathanhlong2002-drawer.png)
 
+### 4. Chế độ Kiến trúc (SVG) kiểu Archify & Xuất SVG / PNG / Archify JSON
+![Sơ đồ kiến trúc 4 lớp kiểu Archify cho Hathanhlong2002](docs/screenshots/hathanhlong2002-arch-map.png)
+
 ## Tính năng chính
 
 1. **Thu thập dữ liệu phía client (GitHub REST API v3)**
@@ -39,8 +42,8 @@ Chụp từ giao diện mới (layout bám trái tràn màn hình `1600×960`, K
 
 3. **Khám phá theo nhu cầu & Trực quan hóa**
    - 5 chế độ lọc theo nhu cầu: **Tất cả**, **Học tập & Tham khảo**, **Sử dụng trực tiếp**, **Fork về cải tiến**, **Đóng góp / Nghiên cứu**, kèm bộ lọc Lĩnh vực, Ngôn ngữ, Nguồn gốc, Sắp xếp và Tìm kiếm tức thì (hỗ trợ bỏ dấu tiếng Việt).
-   - Biểu đồ phân bổ lĩnh vực & ngôn ngữ theo màu nhận diện (Chart.js `4.4.1`), **Knowledge Graph** tương tác có nút **Mở rộng / Thu gọn** (`User ↔ Lĩnh vực ↔ Công nghệ/Ngôn ngữ ↔ Repository` bằng `vis-network 9.1.9`), cùng thumbnail **avatar SVG ngôn ngữ** ngoại tuyến (`src/lang-icons.js`), tự động chuyển sang DOM fallback nếu CDN bị chặn hoặc offline.
-   - Hỗ trợ cả chế độ **Thẻ** & **Bảng** phân trang cho hồ sơ 1.000+ repository, giao diện bám trái tràn màn hình và Drawer chi tiết (`<dialog>`) mở song song bên phải trên màn hình rộng, hiển thị khả năng, điểm mạnh, điểm phù hợp nhu cầu, phân bổ ngôn ngữ live và README hỗ trợ HTML an toàn / bảng GFM.
+   - Biểu đồ phân bổ lĩnh vực & ngôn ngữ theo màu nhận diện (Chart.js `4.4.1`), **Knowledge Graph** hai chế độ (**`Mạng lưới`** `vis-network 9.1.9` ↔ **`Kiến trúc (SVG)`** 4 lớp kiểu **Archify** trong `src/arch-map.js` có Trace Highlight, pan/zoom & nút **`Xuất SVG` / `Xuất PNG`**), nút **Mở rộng / Thu gọn**, cùng thumbnail **avatar SVG ngôn ngữ** ngoại tuyến (`src/lang-icons.js`), tự động chuyển sang DOM fallback nếu CDN bị chặn hoặc offline.
+   - Hỗ trợ cả chế độ **Thẻ** & **Bảng** phân trang cho hồ sơ 1.000+ repository, giao diện bám trái tràn màn hình và Drawer chi tiết (`<dialog>`) mở song song bên phải trên màn hình rộng, hiển thị khả năng, điểm mạnh, điểm phù hợp nhu cầu, phân bổ ngôn ngữ live, README hỗ trợ HTML an toàn / bảng GFM và nút **`Xuất Archify JSON`** (chuẩn `showcase` v1 cho `archify` CLI).
 
 4. **An toàn DOM & Bảo mật XSS**
    - Tuyệt đối không sử dụng `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `document.write` hay inline `on*` handlers.
@@ -61,6 +64,7 @@ Know-profile-github/
 │   ├── analyzer.js             # Thuật toán phân loại domain, hồ sơ & gợi ý theo nhu cầu
 │   ├── charts.js               # Biểu đồ Chart.js + DOM fallback khi offline
 │   ├── graph.js                # Knowledge Graph vis-network (ResizeObserver) + DOM fallback
+│   ├── arch-map.js             # Sơ đồ kiến trúc SVG 4 lớp, export SVG/PNG & Archify JSON spec
 │   └── app.js                  # Controller giao diện, phân trang 1.000+ repo & Markdown renderer an toàn
 ├── tests/
 │   ├── fixtures/               # Mock payload cho unit tests
