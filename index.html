@@ -14,6 +14,7 @@
   <script defer src="src/analyzer.js"></script>
   <script defer src="src/charts.js"></script>
   <script defer src="src/graph.js"></script>
+  <script defer src="src/arch-map.js"></script>
   <script defer src="src/app.js"></script>
 </head>
 <body>
@@ -141,13 +142,45 @@
               <h3>Knowledge Graph</h3>
               <p class="graph-hint">Nhấp Lĩnh vực / Ngôn ngữ để lọc; nhấp Repo để mở chi tiết.</p>
             </div>
-            <button
-              id="graphExpandBtn"
-              data-testid="graph-expand-btn"
-              type="button"
-              class="btn-secondary btn-compact"
-              aria-expanded="false"
-            >Mở rộng</button>
+            <div class="graph-actions">
+              <div class="view-switcher" role="group" aria-label="Chế độ đồ thị">
+                <button
+                  id="graphModeNetworkBtn"
+                  data-testid="graph-mode-network"
+                  type="button"
+                  class="btn-secondary btn-compact is-active"
+                  aria-pressed="true"
+                >Mạng lưới</button>
+                <button
+                  id="graphModeArchBtn"
+                  data-testid="graph-mode-arch"
+                  type="button"
+                  class="btn-secondary btn-compact"
+                  aria-pressed="false"
+                >Kiến trúc (SVG)</button>
+              </div>
+              <button
+                id="graphExportSvgBtn"
+                data-testid="graph-export-svg"
+                type="button"
+                class="btn-secondary btn-compact"
+                title="Xuất sơ đồ kiến trúc SVG"
+              >Xuất SVG</button>
+              <button
+                id="graphExportPngBtn"
+                data-testid="graph-export-png"
+                type="button"
+                class="btn-secondary btn-compact"
+                title="Xuất sơ đồ kiến trúc PNG"
+              >Xuất PNG</button>
+              <button
+                id="graphExpandBtn"
+                data-testid="graph-expand-btn"
+                type="button"
+                class="btn-secondary btn-compact"
+                aria-expanded="false"
+              >Mở rộng</button>
+            </div>
           </div>
           <div id="knowledgeGraph" data-testid="knowledge-graph" aria-label="Biểu đồ mạng lưới tri thức"></div>
         </div>

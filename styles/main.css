@@ -712,10 +712,19 @@ a.btn-secondary:hover {
 
 .graph-header-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: 8px 10px;
+  margin-bottom: 8px;
+}
+
+.graph-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  max-width: 100%;
 }
 
 .graph-hint {
@@ -745,6 +754,67 @@ a.btn-secondary:hover {
 
 .graph-box.is-expanded #knowledgeGraph {
   height: 520px;
+}
+
+/* Archify-Style Inline SVG Architecture Map */
+.arch-map-shell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: var(--bg-input);
+}
+
+.arch-map-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.arch-map-svg:active {
+  cursor: grabbing;
+}
+
+.arch-map-svg .arch-node {
+  transition: opacity 150ms ease;
+}
+
+.arch-map-svg .arch-node-domain,
+.arch-map-svg .arch-node-language,
+.arch-map-svg .arch-node-repo {
+  cursor: pointer;
+}
+
+.arch-map-svg .arch-edge-path {
+  transition: opacity 150ms ease, stroke-width 150ms ease, stroke 150ms ease;
+}
+
+.arch-map-svg .is-dimmed {
+  opacity: 0.18;
+}
+
+.arch-map-svg .is-highlighted {
+  opacity: 1;
+}
+
+.arch-map-svg .arch-edge-path.is-highlighted {
+  stroke: var(--accent-cyan);
+  stroke-width: 2.4;
+}
+
+.arch-map-toolbar {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  gap: 4px;
+  z-index: 2;
+  background: rgba(13, 17, 23, 0.85);
+  padding: 3px;
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
 }
 
 /* Language Avatar Thumbnails & Interactive Pills */

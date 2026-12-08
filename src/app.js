@@ -8,7 +8,8 @@
     ns.Analyzer,
     ns.Charts,
     ns.Graph,
-    ns.LangIcons
+    ns.LangIcons,
+    ns.ArchMap
   );
   ns.App = api;
   if (typeof module === "object" && module.exports) {
@@ -16,7 +17,7 @@
   }
 })(
   typeof globalThis !== "undefined" ? globalThis : window,
-  function (root, Sanitize, GitHubApi, Analyzer, Charts, Graph, LangIcons) {
+  function (root, Sanitize, GitHubApi, Analyzer, Charts, Graph, LangIcons, ArchMap) {
     "use strict";
 
     const DEFAULT_CRITERIA = {
@@ -36,6 +37,7 @@
       rateLimit: null,
       criteria: { ...DEFAULT_CRITERIA },
       viewMode: "cards",
+      graphViewMode: "network",
       pageSizeMode: "auto",
       currentPage: 1,
       enrichmentsByKey: new Map(),
@@ -46,6 +48,7 @@
 
     let els = {};
     let initialized = false;
+    let activeArchSvg = null;
 
     function byId(id) {
       return document.getElementById(id);
@@ -65,6 +68,10 @@
         profileSection: byId("profileSection"),
         analyticsDeck: byId("analyticsDeck"),
         graphBox: byId("graphBox"),
+        graphModeNetworkBtn: byId("graphModeNetworkBtn"),
+        graphModeArchBtn: byId("graphModeArchBtn"),
+        graphExportSvgBtn: byId("graphExportSvgBtn"),
+        graphExportPngBtn: byId("graphExportPngBtn"),
         graphExpandBtn: byId("graphExpandBtn"),
         profileAvatarWrap: byId("profileAvatarWrap"),
         profileName: byId("profileName"),
@@ -841,9 +848,23 @@
       });
     }
 
+    function syncGraphModeControls() {
+      const isArch = state.graphViewMode === "arch";
+      if (els.graphModeNetworkBtn) {
+        els.graphModeNetworkBtn.classList.toggle("is-active", !isArch);
+        els.graphModeNetworkBtn.setAttribute("aria-pressed", !isArch ? "true" : "false");
+      }
+      if (els.graphModeArchBtn) {
+        els.graphModeArchBtn.classList.toggle("is-active", isArch);
+        els.graphModeArchBtn.setAttribute("aria-pressed", isArch ? "true" : "false");
+      }
+    }
+
     function renderGraph() {
-      if (!Graph || !els.knowledgeGraph) return;
-      Graph.renderKnowledgeGraph(els.knowledgeGraph, {
+      syncGraphModeControls();
+      if (!els.knowledgeGraph) return;
+
+      const callbacks = {
         profile: state.profileIntel || state.rawProfile,
         analyzedRepos: state.analyzedRepos,
         filteredRepos: state.filteredRepos,
@@ -855,6 +876,7 @@
           if (!exists) return;
           state.criteria.domain =
             state.criteria.domain === domainName ? "all" : domainName;
+          state.currentPage = 1;
           syncFilterControlsFromCriteria();
           applyFiltersAndRender();
         },
@@ -866,13 +888,39 @@
           if (!exists) return;
           state.criteria.language =
             state.criteria.language === langName ? "all" : langName;
+          state.currentPage = 1;
           syncFilterControlsFromCriteria();
           applyFiltersAndRender();
         },
         onSelectRepo: function (repo) {
           if (repo) openRepoDrawer(repo);
         },
+      };
+
+      if (state.graphViewMode === "arch" && ArchMap && typeof ArchMap.renderArchMap === "function") {
+        if (Graph && typeof Graph.destroyGraph === "function") {
+          Graph.destroyGraph();
+        }
+        const archResult = ArchMap.renderArchMap(els.knowledgeGraph, callbacks);
+        activeArchSvg = archResult && archResult.svg ? archResult.svg : null;
+        return;
+      }
+
+      activeArchSvg = null;
+      if (!Graph) return;
+      Graph.renderKnowledgeGraph(els.knowledgeGraph, callbacks);
+    }
+
+    function getExportableArchSvg() {
+      if (activeArchSvg) return activeArchSvg;
+      if (!ArchMap || typeof ArchMap.renderArchMap !== "function") return null;
+      const scratch = document.createElement("div");
+      const res = ArchMap.renderArchMap(scratch, {
+        profile: state.profileIntel || state.rawProfile,
+        analyzedRepos: state.analyzedRepos,
+        filteredRepos: state.filteredRepos,
       });
+      return res && res.svg ? res.svg : null;
     }
 
     function applyFiltersAndRender() {
@@ -1476,6 +1524,36 @@
             createExternalLink(homepageUrl, "Demo / Trang chủ", "btn-secondary")
           );
         }
+        if (ArchMap && typeof ArchMap.buildRepoArchifySpec === "function") {
+          const archBtn = document.createElement("button");
+          archBtn.type = "button";
+          archBtn.id = "exportArchifyJsonBtn";
+          archBtn.setAttribute("data-testid", "export-archify-json-btn");
+          archBtn.className = "btn-secondary";
+          archBtn.textContent = "Xuất Archify JSON";
+          archBtn.addEventListener("click", function () {
+            const enrichment = state.enrichmentsByKey.get(getRepoKey(repo)) || null;
+            const spec = ArchMap.buildRepoArchifySpec(repo, { enrichment });
+            const safeSlug = String(repo.name || "repo")
+              .toLowerCase()
+              .replace(/[^a-z0-9._-]+/g, "-")
+              .replace(/^-+|-+$/g, "") || "repo";
+            const blob = new Blob([JSON.stringify(spec, null, 2)], {
+              type: "application/json;charset=utf-8",
+            });
+            const blobUrl = URL.createObjectURL(blob);
+            const dl = document.createElement("a");
+            dl.href = blobUrl;
+            dl.download = `${safeSlug}.architecture.json`;
+            document.body.appendChild(dl);
+            dl.click();
+            dl.remove();
+            setTimeout(function () {
+              URL.revokeObjectURL(blobUrl);
+            }, 1500);
+          });
+          els.drawerLinks.appendChild(archBtn);
+        }
       }
 
       if (els.drawerCapabilities) {
@@ -2009,6 +2087,42 @@
         els.nextPageBtn.addEventListener("click", function () {
           state.currentPage += 1;
           renderRepoTable();
+        });
+      }
+
+      if (els.graphModeNetworkBtn) {
+        els.graphModeNetworkBtn.addEventListener("click", function () {
+          if (state.graphViewMode === "network") return;
+          state.graphViewMode = "network";
+          renderGraph();
+        });
+      }
+
+      if (els.graphModeArchBtn) {
+        els.graphModeArchBtn.addEventListener("click", function () {
+          if (state.graphViewMode === "arch") return;
+          state.graphViewMode = "arch";
+          renderGraph();
+        });
+      }
+
+      if (els.graphExportSvgBtn) {
+        els.graphExportSvgBtn.addEventListener("click", function () {
+          const svg = getExportableArchSvg();
+          if (!svg || !ArchMap || typeof ArchMap.downloadArchSvg !== "function") return;
+          const handle =
+            (state.profileIntel && state.profileIntel.username) || "github-profile";
+          ArchMap.downloadArchSvg(svg, `${handle}-architecture.svg`);
+        });
+      }
+
+      if (els.graphExportPngBtn) {
+        els.graphExportPngBtn.addEventListener("click", function () {
+          const svg = getExportableArchSvg();
+          if (!svg || !ArchMap || typeof ArchMap.downloadArchPng !== "function") return;
+          const handle =
+            (state.profileIntel && state.profileIntel.username) || "github-profile";
+          ArchMap.downloadArchPng(svg, `${handle}-architecture.png`);
         });
       }
 
